@@ -61,3 +61,18 @@ legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; }
   .paper-question p, .paper-question ul { margin: 1mm 0; }
   .paper-question .answer-line { margin: 0 0 2mm; min-height: 8mm; border-bottom: 1px solid black; }
 }
+#notice:not(:empty) { background: #fff3dc; border-radius: .5rem; padding: .7rem; }
+#notice:empty { display: none; }
+#meta, .small { color: #425e53; }
+#library article { border-top: 1px solid var(--edge); padding: 1rem 0 .25rem; margin-top: 1rem; }
+#library h3, #library p { margin: .25rem 0; overflow-wrap: anywhere; }
+#work h3 { margin: 1.25rem 0 .5rem; }
+#work input[type=text], #work textarea { margin-block: .6rem; }
+#prints { margin-top: 1.25rem; border-top: 1px solid var(--edge); }
+.actions { align-items: center; }
+@media print {
+  #paper { color: #000; overflow-wrap: anywhere; }
+  #paper p, #paper li { white-space: pre-wrap; }
+  #paper .answer-line { min-height: 18mm; }
+  #paper .long { min-height: 32mm; }
+}
