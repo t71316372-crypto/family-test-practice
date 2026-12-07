@@ -22,6 +22,60 @@ function decimal(value) {
   return sign + digits + (fraction ? '.' + fraction : '');
 }
 
+function validateDiagram(diagram, check) {
+  check(diagram && isText(diagram.alt) && Array.isArray(diagram.items) &&
+    diagram.items.length >= 1 && diagram.items.length <= 100, '図には説明と1〜100個の要素が必要です。');
+  for (const item of diagram.items) {
+    check(item && ['line', 'rect', 'circle', 'label'].includes(item.kind), '図の要素の種類を確認してください。');
+    const fields = {
+      line: ['x', 'y', 'x2', 'y2'],
+      rect: ['x', 'y', 'width', 'height'],
+      circle: ['x', 'y', 'radius'],
+      label: ['x', 'y']
+    }[item.kind];
+    check(fields.every(field => Number.isFinite(item[field]) && item[field] >= 0 &&
+      item[field] <= (['y', 'y2', 'height'].includes(field) ? 220 : 360)), '図の座標や大きさを確認してください。');
+    if (item.kind === 'label') check(isText(item.text) && item.text.length <= 60, '図のラベルは1〜60文字にしてください。');
+    if (item.kind === 'rect') check(item.width > 0 && item.height > 0 && item.x + item.width <= 360 && item.y + item.height <= 220, '長方形は図の範囲内に描いてください。');
+    if (item.kind === 'circle') check(item.radius > 0 && item.radius <= Math.min(item.x, 360-item.x, item.y, 220-item.y), '円は図の範囲内に描いてください。');
+  }
+}
+
+function appendDiagram(container, question) {
+  if (!question.diagram) return;
+  const canvas = el('canvas', undefined, 'diagram');
+  canvas.width = 1080;
+  canvas.height = 660;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', question.diagram.alt);
+  canvas.textContent = question.diagram.alt;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(3, 3);
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, 360, 220);
+  ctx.fillStyle = 'black';
+  ctx.lineWidth = 2;
+  ctx.font = '17px sans-serif';
+  for (const item of question.diagram.items) {
+    const {kind, x, y} = item;
+    if (kind === 'label') {
+      ctx.fillText(item.text, x, y);
+      continue;
+    }
+    ctx.beginPath();
+    if (kind === 'line') {
+      ctx.moveTo(x, y);
+      ctx.lineTo(item.x2, item.y2);
+    } else if (kind === 'rect') {
+      ctx.rect(x, y, item.width, item.height);
+    } else {
+      ctx.arc(x, y, item.radius, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+  }
+  container.append(canvas);
+}
+
 function validate(test) {
   requireThat(test && test.version === 1, 'version は数字の 1 を指定してください。');
   requireThat(isId(test.id), 'テストIDは半角英数字・ハイフン・下線の1〜80文字にしてください。');
@@ -34,6 +88,7 @@ function validate(test) {
     const check = (ok,msg) => requireThat(ok, '第' + (i+1) + '問：' + msg);
     check(q && isId(q.id) && !ids.has(q.id), '重複しない問題IDを指定してください。');
     ids.add(q.id);
+    if (q.diagram !== undefined) validateDiagram(q.diagram, check);
     check(isText(q.prompt) && integer(q.points), '問題文と正の整数の配点が必要です。');
     total += q.points;
     check(Number.isSafeInteger(total), '合計点が大きすぎます。');
@@ -181,6 +236,7 @@ function questionView(body,a) {
   body.append(el('h3',(selected ? '解き直し　' : '') + (i+1) + ' / ' + a.indices.length + '問'));
   const group = el('fieldset');
   group.append(el('legend',q.prompt + '（' + q.points + '点）','prompt'));
+  appendDiagram(group, q);
   function answer(value) { a.answers[i] = value; save(); }
   if (q.type === 'choice') {
     q.choices.forEach(option => {
@@ -237,7 +293,9 @@ function review(body,a) {
     else missed.push(idx);
     const block = el('section',undefined,result ? 'feedback' : 'feedback missed');
     block.append(el('h4','第' + (idx+1) + '問　' + (result === null ? '親子で採点' : result ? '正解' : '不正解') + '（' + q.points + '点）'),
-      el('p',q.prompt), el('p','あなたの答え　' + (a.answers[i].trim() || '未回答')),
+      el('p',q.prompt));
+    appendDiagram(block, q);
+    block.append(el('p','あなたの答え　' + (a.answers[i].trim() || '未回答')),
       el('p',(q.type === 'written' ? '模範解答　' : '正答　') + solution(q)));
     if (q.explanation) block.append(el('p',q.explanation));
     if (q.type === 'written') {
@@ -280,6 +338,7 @@ function printPaper(key) {
       if (q.explanation) block.append(el('p',q.explanation));
     } else {
       block.append(el('p',q.prompt));
+      appendDiagram(block, q);
       if (q.type === 'choice') {
         const list = el('ol'); q.choices.forEach(v => list.append(el('li',v))); block.append(list);
       }

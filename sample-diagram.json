@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "math4-diagram-01",
+  "subject": "算数",
+  "title": "図を見て長さを考える",
+  "minutes": 3,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "number",
+      "prompt": "図の長方形のまわりの長さは何cmですか。数字で答えましょう。",
+      "points": 2,
+      "answer": "20",
+      "explanation": "6＋4＋6＋4＝20 cmです。",
+      "diagram": {
+        "alt": "横6 cm、たて4 cmの長方形",
+        "items": [
+          {
+            "kind": "rect",
+            "x": 65,
+            "y": 40,
+            "width": 180,
+            "height": 120
+          },
+          {
+            "kind": "label",
+            "x": 133,
+            "y": 28,
+            "text": "6 cm"
+          },
+          {
+            "kind": "label",
+            "x": 255,
+            "y": 105,
+            "text": "4 cm"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -76,3 +76,4 @@ legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; }
   #paper .answer-line { min-height: 18mm; }
   #paper .long { min-height: 32mm; }
 }
+.diagram { display: block; width: 100%; max-width: 360px; height: auto; margin: .5rem 0; }
