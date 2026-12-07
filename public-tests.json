@@ -1,0 +1,101 @@
+[
+  {
+    "version": 1,
+    "id": "math4-order-01",
+    "subject": "算数",
+    "title": "式と計算の順じょ",
+    "minutes": 15,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "choice",
+        "prompt": "18 ＋ 6 × 4 の式で、先に計算するのはどれですか。",
+        "points": 2,
+        "choices": [
+          "18 ＋ 6",
+          "6 × 4"
+        ],
+        "answer": "6 × 4",
+        "explanation": "たし算とかけ算があるときは、かけ算を先にします。"
+      },
+      {
+        "id": "q2",
+        "type": "number",
+        "prompt": "72 − 24 ÷ 6 を計算しましょう。",
+        "points": 2,
+        "answer": "68",
+        "explanation": "24 ÷ 6 ＝ 4、72 − 4 ＝ 68 です。"
+      },
+      {
+        "id": "q3",
+        "type": "short",
+        "prompt": "（12 ＋ 8）× 3 のような式では、まずどの部分を計算しますか。短い言葉で答えましょう。",
+        "points": 2,
+        "answer": "かっこの中",
+        "accepted": [
+          "かっこのなか",
+          "括弧の中",
+          "（ ）の中"
+        ],
+        "explanation": "かっこの中の 12 ＋ 8 を先に計算します。"
+      },
+      {
+        "id": "q4",
+        "type": "number",
+        "prompt": "1本35円のえんぴつを4本買い、200円を出しました。おつりは何円ですか。数字で答えましょう。",
+        "points": 2,
+        "answer": "60",
+        "explanation": "200 − 35 × 4 ＝ 200 − 140 ＝ 60 です。"
+      },
+      {
+        "id": "q5",
+        "type": "written",
+        "prompt": "8 ＋ 2 × 5 と（8 ＋ 2）× 5 の答えがちがう理由を、それぞれの計算の順じょを使って説明しましょう。",
+        "points": 4,
+        "modelAnswer": "前の式は 2 × 5 を先に計算するので18です。後の式はかっこの中の 8 ＋ 2 を先に計算するので50です。",
+        "explanation": "先に計算する部分がどうちがうかを説明できたか、たしかめましょう。"
+      }
+    ]
+  },
+  {
+    "version": 1,
+    "id": "math4-diagram-01",
+    "subject": "算数",
+    "title": "図を見て長さを考える",
+    "minutes": 3,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "number",
+        "prompt": "図の長方形のまわりの長さは何cmですか。数字で答えましょう。",
+        "points": 2,
+        "answer": "20",
+        "explanation": "6＋4＋6＋4＝20 cmです。",
+        "diagram": {
+          "alt": "横6 cm、たて4 cmの長方形",
+          "items": [
+            {
+              "kind": "rect",
+              "x": 65,
+              "y": 40,
+              "width": 180,
+              "height": 120
+            },
+            {
+              "kind": "label",
+              "x": 133,
+              "y": 28,
+              "text": "6 cm"
+            },
+            {
+              "kind": "label",
+              "x": 255,
+              "y": 105,
+              "text": "4 cm"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -64,8 +64,8 @@ legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; }
 #notice:not(:empty) { background: #fff3dc; border-radius: .5rem; padding: .7rem; }
 #notice:empty { display: none; }
 #meta, .small { color: #425e53; }
-#library article { border-top: 1px solid var(--edge); padding: 1rem 0 .25rem; margin-top: 1rem; }
-#library h3, #library p { margin: .25rem 0; overflow-wrap: anywhere; }
+#library article, #public-tests article { border-top: 1px solid var(--edge); padding: 1rem 0 .25rem; margin-top: 1rem; }
+#library h3, #library p, #public-tests h3, #public-tests p { margin: .25rem 0; overflow-wrap: anywhere; }
 #work h3 { margin: 1.25rem 0 .5rem; }
 #work input[type=text], #work textarea { margin-block: .6rem; }
 #prints { margin-top: 1.25rem; border-top: 1px solid var(--edge); }

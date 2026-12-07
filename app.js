@@ -129,7 +129,7 @@ function attempt(indices) {
 }
 function save() {
   try {
-    const key = prefix + record.test.id;
+    const key = prefix + (record.published ? 'public.' : '') + record.test.id;
     requireThat(localStorage.getItem(key) === revision, '別の画面で更新されています。ホームから開き直してください。');
     const next = JSON.stringify(record);
     localStorage.setItem(key, next);
@@ -170,6 +170,7 @@ function home() {
       const last = data.attempts.at(-1);
       card.append(el('h3',data.test.title), el('p',metadata(data.test)),
         button(last.submitted ? '結果を見る' : 'つづきから開く', () => openRecord(localStorage.getItem(key))));
+      card.append(button('テストのJSONを保存', () => downloadTest(data.test), true));
       library.append(card);
     }
     if (!library.children.length) library.append(el('p','まだテストがありません。'));
@@ -205,13 +206,15 @@ function importText(text) {
   let data;
   try { data = JSON.parse(text.replace(/^\uFEFF/,'')); }
   catch { throw new Error('JSONを読み取れません。かっこや引用符、前後の説明文を確認してください。'); }
-  const test = validate(legacyTest(data));
-  const existing = localStorage.getItem(prefix + test.id);
+  openTest(validate(legacyTest(data)));
+}
+function openTest(test, published = false) {
+  const existing = localStorage.getItem(prefix + (published ? 'public.' : '') + test.id);
   if (existing !== null) {
-    if (confirm('同じテストIDが保存されています。取り込み済みの内容と進み具合を開きますか？')) openRecord(existing);
+    if (published || confirm('同じテストIDが保存されています。取り込み済みの内容と進み具合を開きますか？')) openRecord(existing);
     return;
   }
-  record = {test, attempts:[attempt(test.questions.map((_,i) => i))]};
+  record = {test, published, attempts:[attempt(test.questions.map((_,i) => i))]};
   revision = null;
   if (save()) openRecord(revision);
 }
@@ -381,3 +384,37 @@ async function prepareCopy() {
 }
 home();
 prepareCopy();
+
+function downloadTest(test) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(test, null, 2)], {type:'application/json'}));
+  const link = el('a');
+  link.href = url;
+  link.download = test.id + '.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function loadPublicTests() {
+  const listing = $('public-tests');
+  try {
+    const response = await fetch('./public-tests.json', {cache:'no-cache'});
+    requireThat(response.ok, '公開テストを読み込めませんでした。');
+    const tests = (await response.json()).map(validate);
+    listing.replaceChildren(...tests.map(test => {
+      const card = el('article');
+      card.append(el('h3',test.title), el('p',metadata(test)), button('このテストを開く', () => {
+        ++importToken;
+        announce('');
+        try { openTest(test, true); }
+        catch { announce('端末の記録を読み出せませんでした。'); }
+      }));
+      return card;
+    }));
+    if (!tests.length) listing.textContent = '公開テストはまだありません。';
+  } catch {
+    listing.textContent = '公開テストを読み込めませんでした。ページを開き直してください。';
+  }
+}
+loadPublicTests();
