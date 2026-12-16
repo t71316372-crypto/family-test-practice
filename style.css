@@ -89,3 +89,18 @@ legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; }
 #publish-status { background: #fff3dc; padding: .7rem; border-radius: .5rem; }
 #publish-list article { border-top: 1px solid var(--edge); padding-top: .7rem; margin-top: 1rem; }
 #publish-list h3, #publish-list p { margin: .25rem 0; overflow-wrap: anywhere; }
+
+.source-image { margin: .85rem 0; max-width: 100%; }
+.source-image img { display: block; width: auto; max-width: 100%; height: auto; object-fit: contain; border: 1px solid var(--edge); border-radius: .35rem; background: white; }
+.source-image figcaption { font-size: .85rem; color: #425e53; margin: .2rem 0; overflow-wrap: anywhere; }
+.source-image button { margin: .35rem 0; }
+.image-dialog { width: min(95vw, 64rem); max-width: 95vw; max-height: 94vh; border: 1px solid var(--edge); border-radius: .8rem; padding: .8rem; color: inherit; }
+.image-dialog::backdrop { background: #0009; }
+.zoom-scroll { overflow: auto; max-height: 75vh; margin-top: .6rem; }
+.zoom-scroll img { display: block; width: auto; min-width: 100%; max-width: none; height: auto; }
+@media print {
+  .source-image { margin: 2mm 0; }
+  .source-image img { max-height: 115mm; max-width: 100%; border: 0; }
+  .source-image button, .image-dialog { display: none !important; }
+  .source-image figcaption { color: black; font-size: 9pt; }
+}
