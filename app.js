@@ -483,7 +483,7 @@ async function prepareCopy() {
   const btn = $('copy');
   btn.disabled = true;
   try {
-    const prompt = await asset('./generate-test-prompt.md');
+    const prompt = await asset('./generate-test-prompt.md?v=2');
     btn.onclick = async () => {
       try { await navigator.clipboard.writeText(prompt); announce('問題作成の指示をコピーしました。'); }
       catch {
