@@ -86,12 +86,91 @@ function appendDiagram(container, question) {
   container.append(canvas);
 }
 
+// 画像データは端末内の IndexedDB に保存し、解答の保存領域と分離する。
+const imageLimit = 4 * 1024 * 1024;
+let dbPromise;
+function imageDB() {
+  if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open('family-test-practice-images', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('assets');
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => { db.close(); dbPromise = undefined; };
+      resolve(db);
+    };
+    request.onerror = request.onblocked = () => reject(new Error('画像保存領域を開けません。ブラウザの保存設定を確認してください。'));
+  }).catch(error => { dbPromise = undefined; throw error; });
+  return dbPromise;
+}
+async function imageStore(mode, key, images) {
+  const db = await imageDB();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction('assets', mode === 'get' ? 'readonly' : 'readwrite');
+    const store = tx.objectStore('assets');
+    const req = mode === 'get' ? store.get(key) : mode === 'put' ? store.put(images,key) : store.delete(key);
+    tx.oncomplete = () => resolve(req.result);
+    tx.onabort = tx.onerror = () => reject(new Error('画像を保存・読み込みできません。端末の空き容量や保存設定を確認してください。'));
+  });
+}
+function validateImages(test) {
+  if (test.images === undefined) return new Set();
+  requireThat(Array.isArray(test.images) && test.images.length >= 1 && test.images.length <= 20, 'images は1〜20個の画像配列にしてください。');
+  const ids = new Set();
+  let total = 0;
+  for (const a of test.images) {
+    requireThat(a && isId(a.id) && !ids.has(a.id), '画像IDは重複しない半角英数字・ハイフン・下線にしてください。');
+    ids.add(a.id);
+    requireThat(['image/jpeg','image/png'].includes(a.mimeType), '画像はJPEGまたはPNGにしてください。');
+    requireThat(isText(a.alt) && a.alt.length <= 200 && (a.caption === undefined || (isText(a.caption) && a.caption.length <= 200)), '画像の説明・出典は200文字以内にしてください。');
+    requireThat(typeof a.data === 'string' && a.data.length <= 1398104 && a.data.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(a.data), '画像データは1MB以下のBase64にしてください。');
+    const bytes = atob(a.data);
+    requireThat(bytes.length > 0 && bytes.length <= 1024*1024 &&
+      (a.mimeType === 'image/jpeg' ? bytes.startsWith('\xff\xd8\xff') : bytes.startsWith('\x89PNG\r\n\x1a\n')), '画像の形式が正しくありません。');
+    total += bytes.length;
+    requireThat(total <= imageLimit, '画像はテスト全体で4MB以下にしてください。');
+  }
+  return ids;
+}
+function picture(asset) {
+  const img = el('img');
+  img.alt = asset.alt;
+  img.src = 'data:' + asset.mimeType + ';base64,' + asset.data;
+  return img;
+}
+function zoomImage(asset, trigger) {
+  const dialog = el('dialog', undefined, 'image-dialog');
+  dialog.setAttribute('aria-label','資料画像の拡大表示');
+  const close = button('閉じる', () => dialog.close(), true);
+  const scroll = el('div',undefined,'zoom-scroll');
+  const img = picture(asset);
+  scroll.append(img);
+  dialog.append(close, scroll);
+  if (asset.caption) dialog.append(el('p',asset.caption,'small'));
+  dialog.addEventListener('close', () => { dialog.remove(); trigger.focus(); }, {once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function appendImages(container, question, printing = false) {
+  for (const id of question.imageIds || []) {
+    const asset = record.test.images?.find(a => a.id === id);
+    if (!asset) continue;
+    const figure = el('figure',undefined,'source-image');
+    figure.append(picture(asset));
+    if (asset.caption) figure.append(el('figcaption',asset.caption));
+    if (!printing) {
+      const zoom = button('画像を拡大', () => zoomImage(asset, zoom), true);
+      figure.append(zoom);
+    }
+    container.append(figure);
+  }
+}
 function validate(test) {
   requireThat(test && test.version === 1, 'version は数字の 1 を指定してください。');
   requireThat(isId(test.id), 'テストIDは半角英数字・ハイフン・下線の1〜80文字にしてください。');
   requireThat(isText(test.title) && isText(test.subject), '題名（title）と教科（subject）が必要です。');
   requireThat(integer(test.minutes), '目安時間（minutes）は正の整数にしてください。');
   requireThat(Array.isArray(test.questions) && test.questions.length, 'questions に1問以上入れてください。');
+  const imageIds = validateImages(test);
   const ids = new Set();
   let total = 0;
   for (const [i,q] of test.questions.entries()) {
@@ -99,6 +178,8 @@ function validate(test) {
     check(q && isId(q.id) && !ids.has(q.id), '重複しない問題IDを指定してください。');
     ids.add(q.id);
     if (q.diagram !== undefined) validateDiagram(q.diagram, check);
+    if (q.imageIds !== undefined) check(Array.isArray(q.imageIds) && q.imageIds.length >= 1 && q.imageIds.length <= 4 &&
+      new Set(q.imageIds).size === q.imageIds.length && q.imageIds.every(id => imageIds.has(id)), '画像IDは images に登録された重複しない1〜4個を指定してください。');
     check(isText(q.prompt) && integer(q.points), '問題文と正の整数の配点が必要です。');
     total += q.points;
     check(Number.isSafeInteger(total), '合計点が大きすぎます。');
@@ -141,7 +222,9 @@ function save(report = announce) {
   try {
     const key = testKey(record.test, record.published);
     requireThat(localStorage.getItem(key) === revision, '別の画面で更新されています。ホームから開き直してください。');
-    const next = JSON.stringify(record);
+    // 画像本体を毎回 localStorage に書き込まない。
+    const {images, ...metadata} = record.test;
+    const next = JSON.stringify(record.assetKey ? {...record, test:metadata} : record);
     localStorage.setItem(key, next);
     revision = next;
     return true;
@@ -150,8 +233,16 @@ function save(report = announce) {
     return false;
   }
 }
-function openRecord(raw, index) {
-  record = JSON.parse(raw);
+async function openRecord(raw, index, token = importToken) {
+  const loaded = JSON.parse(raw);
+  if (loaded.assetKey) {
+    const images = await imageStore('get',loaded.assetKey);
+    requireThat(Array.isArray(images), '画像データが見つかりません。元のJSONを別のIDで取り込んでください。');
+    loaded.test = {...loaded.test, images};
+    validate(loaded.test);
+  }
+  if (token !== importToken) return;
+  record = loaded;
   revision = raw;
   selected = index ?? record.attempts.length - 1;
   $('home').hidden = true;
@@ -162,7 +253,6 @@ function openRecord(raw, index) {
   $('title').textContent = record.test.title;
   $('meta').textContent = metadata(record.test);
   render();
-  printPaper(false);
   window.scrollTo(0,0);
 }
 function metadata(t) { return t.subject + '　·　' + t.questions.length + '問　·　目安 ' + t.minutes + '分'; }
@@ -232,17 +322,17 @@ function testCard(test, key, hidden, fromCatalog, saved) {
   const actions = el('div', undefined, 'actions');
   const last = saved?.attempts.at(-1);
   const openLabel = last ? (last.submitted ? '結果を見る' : 'つづきから開く') : 'このテストを開く';
-  actions.append(button(openLabel, () => {
+  actions.append(button(openLabel, async () => {
     ++importToken;
     announce('');
     try {
-      if (fromCatalog) openTest(test, true);
+      if (fromCatalog) await openTest(test, true);
       else {
         const raw = localStorage.getItem(key);
         if (raw === null) { renderTestLists(); return; }
-        openRecord(raw);
+        await openRecord(raw);
       }
-    } catch { announce('端末の記録を読み出せませんでした。'); }
+    } catch (error) { announce(error.message || '端末の記録を読み出せませんでした。'); }
   }));
   if (!fromCatalog || !test.archived) actions.append(button(hidden ? '一覧に戻す' : '非表示', () => {
     updateTestList(() => {
@@ -251,8 +341,8 @@ function testCard(test, key, hidden, fromCatalog, saved) {
     }, hidden ? '一覧に戻しました。' : '過去テスト倉庫に移しました。');
   }, true));
   if (saved) {
-    actions.append(button('テストのJSONを保存', () => downloadTest(test), true));
-    if (!saved.published) actions.append(button('公開管理へ', () => {
+    actions.append(button('テストのJSONを保存', () => downloadTest(test, saved.assetKey), true));
+    if (!saved.published && !saved.assetKey && !test.images) actions.append(button('公開管理へ', () => {
       $('publish-input').value = JSON.stringify(test, null, 2);
       location.hash = '#publish';
     }, true));
@@ -263,9 +353,12 @@ function testCard(test, key, hidden, fromCatalog, saved) {
         localStorage.removeItem(key);
         if (!saved.published) localStorage.removeItem(hiddenPrefix + key);
       }, '削除しました。');
+      if (saved.assetKey) imageStore('delete',saved.assetKey).catch(() => announce('記録は削除しましたが、画像の保存領域を整理できませんでした。'));
     }, true));
   }
-  card.append(el('h3', test.title), el('p', metadata(test)), actions);
+  card.append(el('h3', test.title), el('p', metadata(test)));
+  if (saved?.assetKey || test.images) card.append(el('p','画像つき・この端末のみ','small'));
+  card.append(actions);
   return card;
 }
 
@@ -308,7 +401,8 @@ function parseTest(text) {
   return validate(legacyTest(data));
 }
 
-function openTest(test, published = false, report = announce) {
+async function openTest(test, published = false, report = announce) {
+  const token = importToken;
   let existing;
   try { existing = localStorage.getItem(testKey(test, published)); }
   catch {
@@ -316,13 +410,26 @@ function openTest(test, published = false, report = announce) {
     return;
   }
   if (existing !== null) {
-    if (published || confirm('同じテストIDが保存されています。取り込み済みの内容と進み具合を開きますか？')) openRecord(existing);
+    if (published || confirm('同じテストIDが保存されています。取り込み済みの内容と進み具合を開きますか？')) await openRecord(existing, undefined, token);
     else report('取り込みを取りやめました。別のテストとして保存するには、新しいテストIDを付けてください。');
     return;
   }
-  record = {test, published, attempts:[attempt(test.questions.map((_,i) => i))]};
+  const next = {test, published, attempts:[attempt(test.questions.map((_,i) => i))]};
+  if (test.images) {
+    requireThat(!published, '画像つきテストはこの端末への取り込み専用です。');
+    // 実際にブラウザで画像をデコードできることを確認してから保存する。
+    await Promise.all(test.images.map(a => picture(a).decode().catch(() => { throw new Error('画像「'+a.id+'」を表示できません。'); })));
+    next.assetKey = test.id + '-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    await imageStore('put',next.assetKey,test.images);
+  }
+  if (token !== importToken) {
+    if (next.assetKey) await imageStore('delete',next.assetKey);
+    return;
+  }
+  record = next;
   revision = null;
-  if (save(report)) openRecord(revision);
+  if (save(report)) await openRecord(revision, undefined, token);
+  else if (next.assetKey) await imageStore('delete',next.assetKey);
 }
 
 function reportImport(text) { $('import-status').textContent = text; }
@@ -335,7 +442,7 @@ async function loadImport(read, report = reportImport) {
     const text = await read();
     if (token === importToken) {
       report('');
-      openTest(parseTest(text), false, report);
+      await openTest(parseTest(text), false, report);
     }
   } catch (e) {
     if (token === importToken) report(e instanceof Error && /[ぁ-龯]/.test(e.message)
@@ -356,6 +463,7 @@ function questionView(body,a) {
   const group = el('fieldset');
   group.append(el('legend',q.prompt + '（' + q.points + '点）','prompt'));
   appendDiagram(group, q);
+  appendImages(group, q);
   function answer(value) { a.answers[i] = value; save(); }
   if (q.type === 'choice') {
     q.choices.forEach(option => {
@@ -414,6 +522,7 @@ function review(body,a) {
     block.append(el('h4','第' + (idx+1) + '問　' + (result === null ? '親子で採点' : result ? '正解' : '不正解') + '（' + q.points + '点）'),
       el('p',q.prompt));
     appendDiagram(block, q);
+    appendImages(block, q);
     block.append(el('p','あなたの答え　' + (a.answers[i].trim() || '未回答')),
       el('p',(q.type === 'written' ? '模範解答　' : '正答　') + solution(q)));
     if (q.explanation) block.append(el('p',q.explanation));
@@ -458,6 +567,7 @@ function printPaper(key) {
     } else {
       block.append(el('p',q.prompt));
       appendDiagram(block, q);
+      appendImages(block, q, true);
       if (q.type === 'choice') {
         const list = el('ol'); q.choices.forEach(v => list.append(el('li',v))); block.append(list);
       }
@@ -481,6 +591,7 @@ function readTestFile(input) {
   input.value = '';
   if (!file) return null;
   return new Promise((resolve, reject) => {
+    if (file.size > 8 * 1024 * 1024) { reject(new Error('JSONファイルは8MB以下にしてください。')); return; }
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(reader.error);
@@ -496,13 +607,17 @@ $('paste').onclick = () => loadImport(() => $('json').value);
 $('sample').onclick = () => loadImport(() => asset('./sample-test.json'), announce);
 $('back').onclick = () => home(true);
 window.addEventListener('hashchange', () => home(true));
-$('worksheet').onclick = () => { printPaper(false); window.print(); };
+$('worksheet').onclick = async () => {
+  printPaper(false);
+  try { await Promise.all([...$('paper').querySelectorAll('img')].map(img => img.decode())); window.print(); }
+  catch { announce('印刷用の画像が読み込めませんでした。もう一度お試しください。'); }
+};
 $('key').onclick = () => { printPaper(true); window.print(); };
 async function prepareCopy() {
   const btn = $('copy');
   btn.disabled = true;
   try {
-    const prompt = await asset('./generate-test-prompt.md?v=2');
+    const prompt = await asset('./generate-test-prompt.md?v=3');
     btn.onclick = async () => {
       try { await navigator.clipboard.writeText(prompt); announce('問題作成の指示をコピーしました。'); }
       catch {
@@ -515,7 +630,14 @@ async function prepareCopy() {
   } catch { announce('指示文を読み込めません。もう一度ページを開いてください。'); }
 }
 
-function downloadTest(test) {
+async function downloadTest(test, assetKey) {
+  try {
+    if (assetKey) {
+      const images = await imageStore('get',assetKey);
+      requireThat(Array.isArray(images), '画像データが見つかりません。');
+      test = validate({...test, images});
+    }
+  } catch (error) { announce(error.message); return; }
   const url = URL.createObjectURL(new Blob([JSON.stringify(test, null, 2)], {type:'application/json'}));
   const link = el('a');
   link.href = url;
@@ -575,6 +697,7 @@ function renderCatalogDraft() {
 function addCatalogTest() {
   try {
     const test = parseTest($('publish-input').value);
+    requireThat(!test.images, '画像つきテストは公開できません。教科書などの資料は端末にJSONを取り込んで使用してください。');
     requireThat(!catalogDraft.some(item => item.id === test.id), '同じIDのテストが公開一覧にあります。別のテストには新しいIDを付けてください。');
     const {version, id, subject, title, minutes} = test;
     const questions = test.questions.map(question => {
