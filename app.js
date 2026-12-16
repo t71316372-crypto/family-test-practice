@@ -5,6 +5,9 @@ const prefix = 'family-test-practice.test.v1.';
 const hiddenPrefix = 'family-test-practice.hidden.';
 let publicTests = null;
 let publicTestsFailed = false;
+let catalogBase = null;
+let catalogDraft = null;
+const catalogApi = 'https://api.github.com/repos/t71316372-crypto/family-test-practice/contents/public-tests.json?ref=feature%2Fmock-test-app';
 
 function testKey(test, published) {
   return prefix + (published ? 'public.' : '') + test.id;
@@ -153,6 +156,7 @@ function openRecord(raw, index) {
   selected = index ?? record.attempts.length - 1;
   $('home').hidden = true;
   $('archive').hidden = true;
+  $('publish').hidden = true;
   $('work').hidden = false;
   $('prints').open = false;
   $('title').textContent = record.test.title;
@@ -166,11 +170,17 @@ function home(focusArchive = false) {
   ++importToken;
   announce('');
   const archived = location.hash === '#archive';
+  const managing = location.hash === '#publish';
   $('work').hidden = true;
   $('archive').hidden = !archived;
-  $('home').hidden = archived;
+  $('publish').hidden = !managing;
+  $('home').hidden = archived || managing;
   $('paper').replaceChildren();
   renderTestLists();
+  if (managing) {
+    if (focusArchive) $('publish').querySelector('h2').focus();
+    loadCatalogDraft();
+  }
   if (archived && focusArchive) $('archive').querySelector('h2').focus();
   window.scrollTo(0,0);
 }
@@ -183,19 +193,20 @@ function renderTestLists() {
   listing.replaceChildren();
   archive.replaceChildren();
   try {
-    const listedKeys = new Set();
+    const archivedKeys = new Set();
     const isHidden = key => localStorage.getItem(hiddenPrefix + key) === '1';
     for (const test of publicTests || []) {
       const key = testKey(test, true);
       const hidden = isHidden(key);
       const saved = localStorage.getItem(key);
-      listedKeys.add(key);
-      (hidden ? archive : listing).append(testCard(test, key, hidden, true, saved && JSON.parse(saved)));
+      const inArchive = hidden || test.archived === true;
+      if (inArchive) archivedKeys.add(key);
+      (inArchive ? archive : listing).append(testCard(test, key, hidden, true, saved && JSON.parse(saved)));
     }
     for (const key of Object.keys(localStorage).filter(k => k.startsWith(prefix)).sort()) {
       const saved = JSON.parse(localStorage.getItem(key));
       const hidden = isHidden(key);
-      if (hidden && listedKeys.has(key)) continue;
+      if (archivedKeys.has(key)) continue;
       (hidden ? archive : library).append(testCard(saved.test, key, hidden, false, saved));
     }
 
@@ -233,7 +244,7 @@ function testCard(test, key, hidden, fromCatalog, saved) {
       }
     } catch { announce('端末の記録を読み出せませんでした。'); }
   }));
-  actions.append(button(hidden ? '一覧に戻す' : '非表示', () => {
+  if (!fromCatalog || !test.archived) actions.append(button(hidden ? '一覧に戻す' : '非表示', () => {
     updateTestList(() => {
       if (hidden) localStorage.removeItem(hiddenPrefix + key);
       else localStorage.setItem(hiddenPrefix + key, '1');
@@ -241,6 +252,10 @@ function testCard(test, key, hidden, fromCatalog, saved) {
   }, true));
   if (saved) {
     actions.append(button('テストのJSONを保存', () => downloadTest(test), true));
+    if (!saved.published) actions.append(button('公開管理へ', () => {
+      $('publish-input').value = JSON.stringify(test, null, 2);
+      location.hash = '#publish';
+    }, true));
     actions.append(button(saved.published ? '記録を削除' : '削除', () => {
       const target = saved.published ? 'この端末の解答や進捗' : 'この端末のテストと解答・進捗';
       if (!confirm('「' + test.title + '」の' + target + 'を削除しますか？ 元には戻せません。')) return;
@@ -281,7 +296,7 @@ function legacyTest(data) {
     })
   };
 }
-function importText(text, report) {
+function parseTest(text) {
   const source = text.trim();
   requireThat(source, 'JSONが空です。ChatGPTのJSONを貼り付けるか、ファイルを選んでください。');
   requireThat(!source.startsWith('%PDF-'), 'PDFが選ばれています。ChatGPTから出力したJSONを選んでください。');
@@ -290,7 +305,7 @@ function importText(text, report) {
   let data;
   try { data = JSON.parse(fence ? fence[1] : source); }
   catch { throw new Error('JSONの形式を読み取れません。ChatGPTの出力からJSONの部分だけをコピーするか、JSONファイルを選んでください。'); }
-  openTest(validate(legacyTest(data)), false, report);
+  return validate(legacyTest(data));
 }
 
 function openTest(test, published = false, report = announce) {
@@ -320,7 +335,7 @@ async function loadImport(read, report = reportImport) {
     const text = await read();
     if (token === importToken) {
       report('');
-      importText(text, report);
+      openTest(parseTest(text), false, report);
     }
   } catch (e) {
     if (token === importToken) report(e instanceof Error && /[ぁ-龯]/.test(e.message)
@@ -461,17 +476,21 @@ $('import').onclick = () => {
   importer.hidden = !importer.hidden;
   $('import').setAttribute('aria-expanded', String(!importer.hidden));
 };
-$('file').onchange = event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  loadImport(() => new Promise((resolve, reject) => {
+function readTestFile(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return null;
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(reader.error);
     reader.onabort = () => reject(reader.error);
     reader.readAsText(file);
-  }));
+  });
+}
+$('file').onchange = event => {
+  const fileText = readTestFile(event.target);
+  if (fileText) loadImport(() => fileText);
 };
 $('paste').onclick = () => loadImport(() => $('json').value);
 $('sample').onclick = () => loadImport(() => asset('./sample-test.json'), announce);
@@ -506,6 +525,99 @@ function downloadTest(test) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+function publishStatus(text) { $('publish-status').textContent = text; }
+
+async function fetchCatalog() {
+  const response = await fetch(catalogApi, {
+    cache:'no-store',
+    headers:{Accept:'application/vnd.github.raw+json'}
+  });
+  requireThat(response.ok, 'GitHubから公開一覧を取得できませんでした。時間をおいてページを開き直してください。');
+  return (await response.json()).map(validate);
+}
+
+async function loadCatalogDraft() {
+  if (catalogDraft !== null) return;
+  publishStatus('GitHubから現在の公開一覧を確認しています…');
+  try {
+    catalogBase = await fetchCatalog();
+    catalogDraft = [...catalogBase];
+    $('publish-controls').disabled = false;
+    publishStatus('');
+    renderCatalogDraft();
+  } catch { publishStatus('公開一覧を取得できませんでした。ページを開き直してください。'); }
+}
+
+function renderCatalogDraft() {
+  const dirty = JSON.stringify(catalogBase) !== JSON.stringify(catalogDraft);
+  $('publish-save').hidden = !dirty;
+  $('publish-output').value = dirty ? JSON.stringify(catalogDraft, null, 2) + '\n' : '';
+  $('publish-list').replaceChildren(...catalogDraft.map((test, index) => {
+    const row = el('article');
+    const actions = el('div', undefined, 'actions');
+    actions.append(button(test.archived ? '全員の一覧に戻す' : '全員の倉庫へ移す', () => {
+      const {archived, ...active} = test;
+      catalogDraft[index] = archived ? active : {...active, archived:true};
+      renderCatalogDraft();
+      publishStatus('移動を準備しました。GitHubで保存すると全端末に反映されます。');
+    }, true), button('公開一覧から削除', () => {
+      if (!confirm('「' + test.title + '」を全員の公開一覧と倉庫から外しますか？')) return;
+      catalogDraft.splice(index, 1);
+      renderCatalogDraft();
+      publishStatus('削除を準備しました。GitHubで保存すると全端末に反映されます。');
+    }, true));
+    row.append(el('h3', test.title), el('p', test.archived ? '過去テスト倉庫' : '公開一覧'), actions);
+    return row;
+  }));
+}
+
+function addCatalogTest() {
+  try {
+    const test = parseTest($('publish-input').value);
+    requireThat(!catalogDraft.some(item => item.id === test.id), '同じIDのテストが公開一覧にあります。別のテストには新しいIDを付けてください。');
+    const {version, id, subject, title, minutes} = test;
+    const questions = test.questions.map(question => {
+      const {id, type, prompt, points, choices, answer, accepted, modelAnswer, explanation} = question;
+      let diagram;
+      if (question.diagram) {
+        const {alt, items} = question.diagram;
+        diagram = {alt, items:items.map(({kind, x, y, x2, y2, width, height, radius, text}) =>
+          ({kind, x, y, x2, y2, width, height, radius, text}))};
+      }
+      return {id, type, prompt, points, choices, answer, accepted, modelAnswer, explanation, diagram};
+    });
+    catalogDraft.push({version, id, subject, title, minutes, questions});
+    $('publish-input').value = '';
+    renderCatalogDraft();
+    publishStatus('「' + test.title + '」の追加を準備しました。GitHubで保存してください。');
+  } catch (e) { publishStatus(e.message); }
+}
+
+$('publish-file').onchange = async event => {
+  try {
+    const fileText = readTestFile(event.target);
+    if (!fileText) return;
+    $('publish-input').value = await fileText;
+    addCatalogTest();
+  } catch { publishStatus('ファイルを読み込めませんでした。もう一度選ぶか、JSONを貼り付けてください。'); }
+};
+$('publish-add').onclick = addCatalogTest;
+$('publish-copy').onclick = async () => {
+  const field = $('publish-output');
+  try {
+    const latest = await fetchCatalog();
+    requireThat(JSON.stringify(latest) === JSON.stringify(catalogBase), '別の更新がGitHubに保存されました。公開一覧の上書きを防ぐため、ページを開き直して操作をやり直してください。');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      publishStatus('コピーしました。GitHubの編集画面に貼り付けて保存してください。');
+    } catch {
+      field.focus();
+      field.select();
+      publishStatus('選択された更新内容をコピーし、GitHubの編集画面に貼り付けてください。');
+    }
+  } catch (e) { publishStatus(e.message); }
+};
 
 async function loadPublicTests() {
   try {

@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=json-import"><script defer src="./app.js?v=prompt-v2"></script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=publish-v1"><script defer src="./app.js?v=publish-v1"></script>
 </head><body><main id="screen" class="shell">
 <header class="hero"><h1>おうち模擬テスト</h1><p>おうちでといて、紙でも練習しよう。</p></header>
 <p id="notice" role="status"></p>
@@ -11,6 +11,7 @@
 <section class="panel"><h2>動画説明</h2><p>わからない問題を動画形式で勉強しよう。</p><a href="./lessons/">動画説明を見る</a></section>
 <section class="panel"><h2>公開テスト</h2><div id="public-tests">読み込み中…</div></section>
 <section class="panel"><h2>テストをはじめよう</h2>
+<p><a href="#publish">おうちの方へ：テストを公開する</a></p>
 <div class="actions"><button id="import" aria-controls="importer" aria-expanded="false">テストを取り込む</button><button id="sample" class="secondary">サンプルで試す</button></div>
 <div id="importer" hidden>
 <p id="import-status" role="status"></p>
@@ -28,6 +29,30 @@
 <nav class="actions" aria-label="テスト一覧"><a href="#">ホームへ</a></nav>
 <h2 tabindex="-1">過去テスト倉庫</h2><p>このブラウザで非表示にしたテストを開いたり、一覧に戻したりできます。</p>
 <div id="archived-tests"></div>
+</section>
+<section id="publish" hidden class="panel">
+<nav class="actions" aria-label="テスト一覧"><a href="#">ホームへ</a></nav>
+<h2 tabindex="-1">公開テストの管理</h2>
+<p>公開すると、お子さんの端末にも同じURLで表示されます。問題・正答・解説は誰でも見られます。</p>
+<p id="publish-status" role="status"></p>
+<fieldset id="publish-controls" disabled>
+<legend>公開一覧を編集</legend>
+<label for="publish-file">追加するテストのJSONファイル</label>
+<input id="publish-file" type="file" accept=".json,application/json,.txt,text/plain">
+<label for="publish-input">またはJSONを貼り付ける</label>
+<textarea id="publish-input" rows="3" spellcheck="false" autocapitalize="off"></textarea>
+<button id="publish-add" type="button">公開一覧への追加を準備</button>
+</fieldset>
+<div id="publish-list"></div>
+<section id="publish-save" hidden>
+<h3>GitHubで変更を保存する</h3>
+<p>下のボタンで更新内容をコピーし、GitHubでファイルの内容をすべて置き換えます。「Commit changes…」を押して公開ブランチに保存すると、しばらくして全端末に反映されます。</p>
+<div class="actions">
+<button id="publish-copy" type="button">更新内容をコピー</button>
+<a href="https://github.com/t71316372-crypto/family-test-practice/edit/feature/mock-test-app/public-tests.json" target="_blank" rel="noopener noreferrer">GitHubの編集画面を開く</a>
+</div>
+<textarea id="publish-output" rows="6" aria-label="GitHubに貼り付ける公開一覧JSON" readonly></textarea>
+</section>
 </section>
 <section id="work" hidden class="panel"><button id="back" class="secondary">ホームへ</button><p id="meta"></p><h2 id="title"></h2>
 <div id="body"></div><details id="prints"><summary>印刷・PDF保存</summary><div class="actions"><button id="worksheet" class="secondary">問題だけ</button><button id="key" class="secondary">解答・解説だけ</button></div></details></section>
