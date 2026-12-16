@@ -50,11 +50,15 @@ legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; }
 .feedback.missed { border-color: #a65300; background: #fff3dc; }
 .feedback h3, .feedback p { margin: .3rem 0; }
 #setup-status, #save-status, #history-status { overflow-wrap: anywhere; }
-#paper { display: none; }
+#print-preview { background: #fff; }
+#paper { overflow-wrap: anywhere; }
+#paper p, #paper li { white-space: pre-wrap; }
+#paper .answer-line { min-height: 2rem; }
 @page { size: A4 portrait; margin: 15mm; }
 @media print {
   :root { background: white; color: black; font-size: 11pt; }
-  #screen { display: none; }
+  #screen, #print-toolbar { display: none; }
+  #print-preview { max-width: none; padding: 0; }
   #paper { display: block; }
   #paper h2 { font-size: 16pt; }
   .paper-question { break-inside: avoid-page; page-break-inside: avoid; margin: 0 0 5mm; }

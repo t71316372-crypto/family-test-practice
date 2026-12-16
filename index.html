@@ -2,7 +2,7 @@
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=images-v1"><script defer src="./app.js?v=images-v1"></script>
+<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=print-preview"><script defer src="./app.js?v=print-preview"></script>
 </head><body><main id="screen" class="shell">
 <header class="hero"><h1>おうち模擬テスト</h1><p>おうちでといて、紙でも練習しよう。</p></header>
 <p id="notice" role="status"></p>
@@ -55,5 +55,16 @@
 </section>
 </section>
 <section id="work" hidden class="panel"><button id="back" class="secondary">ホームへ</button><p id="meta"></p><h2 id="title"></h2>
-<div id="body"></div><details id="prints"><summary>印刷・PDF保存</summary><div class="actions"><button id="worksheet" class="secondary">問題だけ</button><button id="key" class="secondary">解答・解説だけ</button></div></details></section>
-<noscript>JavaScriptを有効にしてください。</noscript></main><article id="paper"></article></body></html>
+<div id="body"></div><details id="prints"><summary>印刷・PDF保存</summary><div class="actions"><button id="worksheet" class="secondary">問題だけ</button><button id="key" class="secondary">解答・解説だけ</button></div>
+<div id="pdf-links" class="actions" hidden>
+<a href="./pdf/minamichita-worksheet.pdf" target="_blank" rel="noopener">問題用紙PDFを開く</a>
+<a href="./pdf/minamichita-answer-key.pdf" target="_blank" rel="noopener">解答・解説PDFを開く</a>
+</div></details></section>
+<noscript>JavaScriptを有効にしてください。</noscript></main><section id="print-preview" class="shell" hidden aria-label="印刷プレビュー">
+<div id="print-toolbar" class="actions">
+<button id="do-print" type="button">印刷する</button>
+<button id="close-preview" class="secondary" type="button">プレビューを閉じる</button>
+<p id="print-message" role="status"></p>
+</div>
+<article id="paper"></article>
+</section></body></html>

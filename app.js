@@ -250,6 +250,8 @@ async function openRecord(raw, index, token = importToken) {
   $('publish').hidden = true;
   $('work').hidden = false;
   $('prints').open = false;
+  $('pdf-links').hidden = !record.published || record.test.id !== 'social-g4-minamichita-mock-2026';
+  closePrintPreview();
   $('title').textContent = record.test.title;
   $('meta').textContent = metadata(record.test);
   render();
@@ -265,7 +267,7 @@ function home(focusArchive = false) {
   $('archive').hidden = !archived;
   $('publish').hidden = !managing;
   $('home').hidden = archived || managing;
-  $('paper').replaceChildren();
+  closePrintPreview();
   renderTestLists();
   if (managing) {
     if (focusArchive) $('publish').querySelector('h2').focus();
@@ -607,12 +609,55 @@ $('paste').onclick = () => loadImport(() => $('json').value);
 $('sample').onclick = () => loadImport(() => asset('./sample-test.json'), announce);
 $('back').onclick = () => home(true);
 window.addEventListener('hashchange', () => home(true));
-$('worksheet').onclick = async () => {
-  printPaper(false);
-  try { await Promise.all([...$('paper').querySelectorAll('img')].map(img => img.decode())); window.print(); }
-  catch { announce('印刷用の画像が読み込めませんでした。もう一度お試しください。'); }
+let previewVersion = 0;
+
+function closePrintPreview() {
+  ++previewVersion;
+  $('print-preview').hidden = true;
+  $('paper').replaceChildren();
+}
+
+async function showPrintPreview(key) {
+  const version = ++previewVersion;
+  const message = $('print-message');
+  const printButton = $('do-print');
+  printPaper(key);
+  $('print-preview').hidden = false;
+  printButton.disabled = true;
+  const images = [...$('paper').querySelectorAll('img')];
+  message.textContent = images.length ? '印刷用の画像を読み込み中…' : '';
+  $('close-preview').focus();
+  $('print-preview').scrollIntoView();
+  try {
+    await Promise.all(images.map(image => new Promise((resolve, reject) => {
+      if (image.complete) {
+        if (image.naturalWidth) resolve();
+        else reject(new Error('Image failed to load'));
+        return;
+      }
+      image.addEventListener('load', resolve, {once:true});
+      image.addEventListener('error', reject, {once:true});
+    })));
+    if (version !== previewVersion) return;
+    printButton.disabled = false;
+    message.textContent = '';
+  } catch {
+    if (version === previewVersion) message.textContent = '印刷用の画像が読み込めませんでした。プレビューを開き直してください。';
+  }
+}
+
+$('worksheet').onclick = () => showPrintPreview(false);
+$('key').onclick = () => showPrintPreview(true);
+$('close-preview').onclick = () => {
+  closePrintPreview();
+  $('prints').querySelector('summary').focus();
 };
-$('key').onclick = () => { printPaper(true); window.print(); };
+$('do-print').onclick = () => {
+  $('print-message').textContent = $('pdf-links').hidden
+    ? '印刷画面が開かない場合は、このページをSafariやChromeで開いてください。'
+    : '印刷画面が開かない場合は、テスト画面のPDFリンクから開けます。';
+  window.print();
+};
 async function prepareCopy() {
   const btn = $('copy');
   btn.disabled = true;
