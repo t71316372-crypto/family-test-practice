@@ -134,7 +134,7 @@ function announce(text) { $('notice').textContent = text; }
 function attempt(indices) {
   return {indices, position:0, answers:indices.map(() => ''), marks:indices.map(() => null), submitted:false};
 }
-function save() {
+function save(report = announce) {
   try {
     const key = testKey(record.test, record.published);
     requireThat(localStorage.getItem(key) === revision, '別の画面で更新されています。ホームから開き直してください。');
@@ -143,7 +143,7 @@ function save() {
     revision = next;
     return true;
   } catch (error) {
-    announce(error.message.startsWith('別の画面') ? error.message : '端末に保存できません。ブラウザの保存設定や空き容量を確認してください。');
+    report(error.message.startsWith('別の画面') ? error.message : '端末に保存できません。ブラウザの保存設定や空き容量を確認してください。');
     return false;
   }
 }
@@ -281,29 +281,51 @@ function legacyTest(data) {
     })
   };
 }
-function importText(text) {
+function importText(text, report) {
+  const source = text.trim();
+  requireThat(source, 'JSONが空です。ChatGPTのJSONを貼り付けるか、ファイルを選んでください。');
+  requireThat(!source.startsWith('%PDF-'), 'PDFが選ばれています。ChatGPTから出力したJSONを選んでください。');
+  // ChatGPTの回答をコードブロックごとコピーした場合にも読み込む。
+  const fence = source.match(/^```(?:json)?[ \t]*\r?\n([\s\S]+?)\r?\n```$/i);
   let data;
-  try { data = JSON.parse(text.replace(/^\uFEFF/,'')); }
-  catch { throw new Error('JSONを読み取れません。かっこや引用符、前後の説明文を確認してください。'); }
-  openTest(validate(legacyTest(data)));
+  try { data = JSON.parse(fence ? fence[1] : source); }
+  catch { throw new Error('JSONの形式を読み取れません。ChatGPTの出力からJSONの部分だけをコピーするか、JSONファイルを選んでください。'); }
+  openTest(validate(legacyTest(data)), false, report);
 }
-function openTest(test, published = false) {
-  const existing = localStorage.getItem(testKey(test, published));
+
+function openTest(test, published = false, report = announce) {
+  let existing;
+  try { existing = localStorage.getItem(testKey(test, published)); }
+  catch {
+    report('ブラウザの保存領域を開けません。サイトデータの保存設定を確認してください。');
+    return;
+  }
   if (existing !== null) {
     if (published || confirm('同じテストIDが保存されています。取り込み済みの内容と進み具合を開きますか？')) openRecord(existing);
+    else report('取り込みを取りやめました。別のテストとして保存するには、新しいテストIDを付けてください。');
     return;
   }
   record = {test, published, attempts:[attempt(test.questions.map((_,i) => i))]};
   revision = null;
-  if (save()) openRecord(revision);
+  if (save(report)) openRecord(revision);
 }
-async function loadImport(read) {
+
+function reportImport(text) { $('import-status').textContent = text; }
+
+async function loadImport(read, report = reportImport) {
   const token = ++importToken;
   announce('');
+  report('JSONを読み込み中…');
   try {
     const text = await read();
-    if (token === importToken) importText(text);
-  } catch (e) { if (token === importToken) announce(e instanceof Error && /[ぁ-龯]/.test(e.message) ? e.message : 'ファイルを読みこめませんでした。'); }
+    if (token === importToken) {
+      report('');
+      importText(text, report);
+    }
+  } catch (e) {
+    if (token === importToken) report(e instanceof Error && /[ぁ-龯]/.test(e.message)
+      ? e.message : 'ファイルを読み込めませんでした。もう一度選ぶか、JSONを貼り付けてください。');
+  }
 }
 function render() {
   const body = $('body');
@@ -434,14 +456,25 @@ async function asset(path) {
   if (!response.ok) throw new Error('ファイルを読みこめませんでした。');
   return response.text();
 }
-$('import').onclick = () => { $('importer').hidden = false; $('file').click(); };
+$('import').onclick = () => {
+  const importer = $('importer');
+  importer.hidden = !importer.hidden;
+  $('import').setAttribute('aria-expanded', String(!importer.hidden));
+};
 $('file').onchange = event => {
   const file = event.target.files[0];
   event.target.value = '';
-  if (file) loadImport(() => file.text());
+  if (!file) return;
+  loadImport(() => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(reader.error);
+    reader.readAsText(file);
+  }));
 };
 $('paste').onclick = () => loadImport(() => $('json').value);
-$('sample').onclick = () => loadImport(() => asset('./sample-test.json'));
+$('sample').onclick = () => loadImport(() => asset('./sample-test.json'), announce);
 $('back').onclick = () => home(true);
 window.addEventListener('hashchange', () => home(true));
 $('worksheet').onclick = () => { printPaper(false); window.print(); };

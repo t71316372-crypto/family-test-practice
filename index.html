@@ -2,7 +2,7 @@
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css"><script defer src="./app.js"></script>
+<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=json-import"><script defer src="./app.js?v=json-import"></script>
 </head><body><main id="screen" class="shell">
 <header class="hero"><h1>おうち模擬テスト</h1><p>おうちでといて、紙でも練習しよう。</p></header>
 <p id="notice" role="status"></p>
@@ -11,9 +11,15 @@
 <section class="panel"><h2>動画説明</h2><p>わからない問題を動画形式で勉強しよう。</p><a href="./lessons/">動画説明を見る</a></section>
 <section class="panel"><h2>公開テスト</h2><div id="public-tests">読み込み中…</div></section>
 <section class="panel"><h2>テストをはじめよう</h2>
-<div class="actions"><button id="import">テストを取り込む</button><button id="sample" class="secondary">サンプルで試す</button></div>
-<div id="importer" hidden><label for="file">端末からJSONファイルをえらぶ</label><input id="file" type="file" accept=".json,application/json">
-<details><summary>JSONをはりつける</summary><label for="json">テストのJSON</label><textarea id="json" rows="4"></textarea><button id="paste">読みこむ</button></details></div>
+<div class="actions"><button id="import" aria-controls="importer" aria-expanded="false">テストを取り込む</button><button id="sample" class="secondary">サンプルで試す</button></div>
+<div id="importer" hidden>
+<p id="import-status" role="status"></p>
+<label for="file">端末のJSONファイルを選ぶ</label>
+<input id="file" type="file" accept=".json,application/json,.txt,text/plain">
+<label for="json">または、ChatGPTが出力したJSONを貼り付ける</label>
+<textarea id="json" rows="4" spellcheck="false" autocapitalize="off"></textarea>
+<button id="paste">貼り付けたJSONを読み込む</button>
+</div>
 </section><section class="panel"><h2>この端末のテストと記録</h2><div id="library"></div></section>
 <section class="panel"><h2>おうちの方へ</h2><p>指示をコピーして、教科書やノートの写真と一緒にChatGPTに貼り付けてください。</p><div class="actions"><button id="copy" class="secondary">問題作成の指示をコピー</button><a href="./sample-test.json" download>JSONの見本</a> <a href="./sample-diagram.json" download>図つきJSONの見本</a></div><textarea id="manual-copy" aria-label="問題作成の指示文" readonly hidden></textarea></section>
 <section class="panel" id="legacy" hidden><h2>これまでの学習記録</h2><ol></ol></section>

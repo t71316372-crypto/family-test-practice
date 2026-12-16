@@ -77,3 +77,8 @@ legend { max-width: 100%; padding: 0 .35rem; font-weight: 700; }
   #paper .long { min-height: 32mm; }
 }
 .diagram { display: block; width: 100%; max-width: 360px; height: auto; margin: .5rem 0; }
+
+#import-status:empty { display: none; }
+#import-status:not(:empty) { background: #fff3dc; padding: .7rem; border-radius: .5rem; }
+#importer label { display: block; margin-top: .75rem; }
+#importer textarea { display: block; width: 100%; margin-bottom: .75rem; }
