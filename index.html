@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=publish-v1"><script defer src="./app.js?v=publish-v1"></script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>おうち模擬テスト</title><link rel="stylesheet" href="./style.css?v=images-v1"><script defer src="./app.js?v=images-v1"></script>
 </head><body><main id="screen" class="shell">
 <header class="hero"><h1>おうち模擬テスト</h1><p>おうちでといて、紙でも練習しよう。</p></header>
 <p id="notice" role="status"></p>
@@ -15,7 +15,7 @@
 <div class="actions"><button id="import" aria-controls="importer" aria-expanded="false">テストを取り込む</button><button id="sample" class="secondary">サンプルで試す</button></div>
 <div id="importer" hidden>
 <p id="import-status" role="status"></p>
-<label for="file">端末のJSONファイルを選ぶ</label>
+<label for="file">端末のJSONファイルを選ぶ（画像つきも対応）</label>
 <input id="file" type="file" accept=".json,application/json,.txt,text/plain">
 <label for="json">または、ChatGPTが出力したJSONを貼り付ける</label>
 <textarea id="json" rows="4" spellcheck="false" autocapitalize="off"></textarea>
@@ -33,7 +33,7 @@
 <section id="publish" hidden class="panel">
 <nav class="actions" aria-label="テスト一覧"><a href="#">ホームへ</a></nav>
 <h2 tabindex="-1">公開テストの管理</h2>
-<p>公開すると、お子さんの端末にも同じURLで表示されます。問題・正答・解説は誰でも見られます。</p>
+<p>公開すると、お子さんの端末にも同じURLで表示されます。問題・正答・解説は誰でも見られます。画像つきテストは公開できません。各端末でJSONを取り込んでください。</p>
 <p id="publish-status" role="status"></p>
 <fieldset id="publish-controls" disabled>
 <legend>公開一覧を編集</legend>
