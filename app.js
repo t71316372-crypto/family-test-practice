@@ -2,6 +2,13 @@
 
 const $ = id => document.getElementById(id);
 const prefix = 'family-test-practice.test.v1.';
+const hiddenPrefix = 'family-test-practice.hidden.';
+let publicTests = null;
+let publicTestsFailed = false;
+
+function testKey(test, published) {
+  return prefix + (published ? 'public.' : '') + test.id;
+}
 const norm = text => text.normalize('NFKC').trim().toLowerCase();
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const isId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value);
@@ -129,7 +136,7 @@ function attempt(indices) {
 }
 function save() {
   try {
-    const key = prefix + (record.published ? 'public.' : '') + record.test.id;
+    const key = testKey(record.test, record.published);
     requireThat(localStorage.getItem(key) === revision, '別の画面で更新されています。ホームから開き直してください。');
     const next = JSON.stringify(record);
     localStorage.setItem(key, next);
@@ -145,6 +152,7 @@ function openRecord(raw, index) {
   revision = raw;
   selected = index ?? record.attempts.length - 1;
   $('home').hidden = true;
+  $('archive').hidden = true;
   $('work').hidden = false;
   $('prints').open = false;
   $('title').textContent = record.test.title;
@@ -154,33 +162,104 @@ function openRecord(raw, index) {
   window.scrollTo(0,0);
 }
 function metadata(t) { return t.subject + '　·　' + t.questions.length + '問　·　目安 ' + t.minutes + '分'; }
-function home() {
+function home(focusArchive = false) {
   ++importToken;
   announce('');
+  const archived = location.hash === '#archive';
   $('work').hidden = true;
-  $('home').hidden = false;
+  $('archive').hidden = !archived;
+  $('home').hidden = archived;
   $('paper').replaceChildren();
+  renderTestLists();
+  if (archived && focusArchive) $('archive').querySelector('h2').focus();
+  window.scrollTo(0,0);
+}
+
+function renderTestLists() {
   const library = $('library');
+  const listing = $('public-tests');
+  const archive = $('archived-tests');
   library.replaceChildren();
+  listing.replaceChildren();
+  archive.replaceChildren();
   try {
-    for (const key of Object.keys(localStorage).filter(k => k.startsWith(prefix)).sort()) {
-      const raw = localStorage.getItem(key);
-      const data = JSON.parse(raw);
-      const card = el('article');
-      const last = data.attempts.at(-1);
-      card.append(el('h3',data.test.title), el('p',metadata(data.test)),
-        button(last.submitted ? '結果を見る' : 'つづきから開く', () => openRecord(localStorage.getItem(key))));
-      card.append(button('テストのJSONを保存', () => downloadTest(data.test), true));
-      library.append(card);
+    const listedKeys = new Set();
+    const isHidden = key => localStorage.getItem(hiddenPrefix + key) === '1';
+    for (const test of publicTests || []) {
+      const key = testKey(test, true);
+      const hidden = isHidden(key);
+      const saved = localStorage.getItem(key);
+      listedKeys.add(key);
+      (hidden ? archive : listing).append(testCard(test, key, hidden, true, saved && JSON.parse(saved)));
     }
-    if (!library.children.length) library.append(el('p','まだテストがありません。'));
+    for (const key of Object.keys(localStorage).filter(k => k.startsWith(prefix)).sort()) {
+      const saved = JSON.parse(localStorage.getItem(key));
+      const hidden = isHidden(key);
+      if (hidden && listedKeys.has(key)) continue;
+      (hidden ? archive : library).append(testCard(saved.test, key, hidden, false, saved));
+    }
+
     const old = JSON.parse(localStorage.getItem('family-test-practice.history.v1') || '[]');
     if (Array.isArray(old) && old.length) {
       $('legacy').hidden = false;
       $('legacy').querySelector('ol').replaceChildren(...old.map(r => el('li',r.title + '　' + r.score + ' / ' + r.total + '問')));
     }
-  } catch { announce('端末の記録を読み出せませんでした。'); }
-  window.scrollTo(0,0);
+  } catch {
+    announce('端末の記録を読み出せませんでした。');
+  }
+  if (!library.children.length) library.textContent = 'まだテストがありません。';
+  if (!listing.children.length) {
+    listing.textContent = publicTestsFailed ? '公開テストを読み込めませんでした。ページを開き直してください。'
+      : publicTests ? '表示できる公開テストはありません。' : '読み込み中…';
+  }
+  if (!archive.children.length) archive.textContent = publicTests === null && !publicTestsFailed
+    ? '読み込み中…' : '非表示のテストはありません。';
+}
+
+function testCard(test, key, hidden, fromCatalog, saved) {
+  const card = el('article');
+  const actions = el('div', undefined, 'actions');
+  const last = saved?.attempts.at(-1);
+  const openLabel = last ? (last.submitted ? '結果を見る' : 'つづきから開く') : 'このテストを開く';
+  actions.append(button(openLabel, () => {
+    ++importToken;
+    announce('');
+    try {
+      if (fromCatalog) openTest(test, true);
+      else {
+        const raw = localStorage.getItem(key);
+        if (raw === null) { renderTestLists(); return; }
+        openRecord(raw);
+      }
+    } catch { announce('端末の記録を読み出せませんでした。'); }
+  }));
+  actions.append(button(hidden ? '一覧に戻す' : '非表示', () => {
+    updateTestList(() => {
+      if (hidden) localStorage.removeItem(hiddenPrefix + key);
+      else localStorage.setItem(hiddenPrefix + key, '1');
+    }, hidden ? '一覧に戻しました。' : '過去テスト倉庫に移しました。');
+  }, true));
+  if (saved) {
+    actions.append(button('テストのJSONを保存', () => downloadTest(test), true));
+    actions.append(button(saved.published ? '記録を削除' : '削除', () => {
+      const target = saved.published ? 'この端末の解答や進捗' : 'この端末のテストと解答・進捗';
+      if (!confirm('「' + test.title + '」の' + target + 'を削除しますか？ 元には戻せません。')) return;
+      updateTestList(() => {
+        localStorage.removeItem(key);
+        if (!saved.published) localStorage.removeItem(hiddenPrefix + key);
+      }, '削除しました。');
+    }, true));
+  }
+  card.append(el('h3', test.title), el('p', metadata(test)), actions);
+  return card;
+}
+
+function updateTestList(change, message) {
+  try {
+    change();
+    renderTestLists();
+    announce(message);
+  } catch { announce('変更を保存できませんでした。'); }
 }
 // 旧版の choice は0始まりの番号、text は正答の配列を使っていた。
 function legacyTest(data) {
@@ -209,7 +288,7 @@ function importText(text) {
   openTest(validate(legacyTest(data)));
 }
 function openTest(test, published = false) {
-  const existing = localStorage.getItem(prefix + (published ? 'public.' : '') + test.id);
+  const existing = localStorage.getItem(testKey(test, published));
   if (existing !== null) {
     if (published || confirm('同じテストIDが保存されています。取り込み済みの内容と進み具合を開きますか？')) openRecord(existing);
     return;
@@ -363,7 +442,8 @@ $('file').onchange = event => {
 };
 $('paste').onclick = () => loadImport(() => $('json').value);
 $('sample').onclick = () => loadImport(() => asset('./sample-test.json'));
-$('back').onclick = home;
+$('back').onclick = () => home(true);
+window.addEventListener('hashchange', () => home(true));
 $('worksheet').onclick = () => { printPaper(false); window.print(); };
 $('key').onclick = () => { printPaper(true); window.print(); };
 async function prepareCopy() {
@@ -382,8 +462,6 @@ async function prepareCopy() {
     btn.disabled = false;
   } catch { announce('指示文を読み込めません。もう一度ページを開いてください。'); }
 }
-home();
-prepareCopy();
 
 function downloadTest(test) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(test, null, 2)], {type:'application/json'}));
@@ -397,24 +475,13 @@ function downloadTest(test) {
 }
 
 async function loadPublicTests() {
-  const listing = $('public-tests');
   try {
     const response = await fetch('./public-tests.json', {cache:'no-cache'});
     requireThat(response.ok, '公開テストを読み込めませんでした。');
-    const tests = (await response.json()).map(validate);
-    listing.replaceChildren(...tests.map(test => {
-      const card = el('article');
-      card.append(el('h3',test.title), el('p',metadata(test)), button('このテストを開く', () => {
-        ++importToken;
-        announce('');
-        try { openTest(test, true); }
-        catch { announce('端末の記録を読み出せませんでした。'); }
-      }));
-      return card;
-    }));
-    if (!tests.length) listing.textContent = '公開テストはまだありません。';
-  } catch {
-    listing.textContent = '公開テストを読み込めませんでした。ページを開き直してください。';
-  }
+    publicTests = (await response.json()).map(validate);
+  } catch { publicTestsFailed = true; }
+  if ($('work').hidden) renderTestLists();
 }
+home();
+prepareCopy();
 loadPublicTests();
